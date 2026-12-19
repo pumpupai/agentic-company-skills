@@ -1,6 +1,6 @@
 ---
 name: x-viral-content-machine
-description: "Find viral X (Twitter) posts in a niche, decode why they worked, and draft voice-matched posts and threads backed by weekly performance analytics (via TwitterAPI.io or a Grok bot webhook). Use when the user wants to grow on X, research viral posts or hooks, write tweets or threads in their voice, or analyze X content performance."
+description: "Find viral X (Twitter) posts in a niche, decode why they worked, and draft voice-matched posts and threads backed by weekly performance analytics (via a paid X reader or a Grok bot webhook). Use when the user wants to grow on X, research viral posts or hooks, write tweets or threads in their voice, or analyze X content performance."
 metadata:
   division: marketing
   author: "Leo Anthias"
@@ -12,13 +12,13 @@ metadata:
 
 [![Run on Pump Up](https://raw.githubusercontent.com/pumpupai/agentic-company-skills/main/assets/run-on-pump-up.svg)](https://app.pumpup.com/projects/new?idea=Install%20this%20skill%3A%20https%3A%2F%2Fgithub.com%2Fpumpupai%2Fagentic-company-skills%2Ftree%2Fmain%2Fmarketing%2Fx-viral-content-machine)
 
-> Find viral X posts in your niche, decode why they worked, and draft voice-matched posts and threads backed by weekly performance analytics (via TwitterAPI.io or a Grok bot webhook). Built for founders, creators, and growth teams, with skills adapted from disit-tech/viral-scout, gitstq/trend-pulse, ScrapeAtlas/social-media-agent-skills, theopopov/x-viral-tracker, Trierner/social-content-analysis-skill, maxxyart/viral-tiktok-skills, shixinzhang/tiktok-viral-hooks, Hemanth-hexo/instagram-reel-mcp, social-media-skills/instagram-reel-to-script, dawoodabdullah010/insta-reel-research, udaysrinu/viral-video-analyzer, aaaronmiller/create-viral-content, kgarbacinski/AutoViralAI, and insightsocial/n8n-viral-content-radar.
+> Find viral X posts in your niche, decode why they worked, and draft voice-matched posts and threads backed by weekly performance analytics (via a paid X reader or a Grok bot webhook). Built for founders, creators, and growth teams, with skills adapted from disit-tech/viral-scout, gitstq/trend-pulse, ScrapeAtlas/social-media-agent-skills, theopopov/x-viral-tracker, Trierner/social-content-analysis-skill, maxxyart/viral-tiktok-skills, shixinzhang/tiktok-viral-hooks, Hemanth-hexo/instagram-reel-mcp, social-media-skills/instagram-reel-to-script, dawoodabdullah010/insta-reel-research, udaysrinu/viral-video-analyzer, aaaronmiller/create-viral-content, kgarbacinski/AutoViralAI, and insightsocial/n8n-viral-content-radar.
 
 > **Supporting files:** scripts are in `scripts/` and writing guides are in `references/`. `scripts/weekly_report.py` needs the `pumpup` package, which is only available inside Pump Up; elsewhere, write the weekly report as markdown instead.
 
 An end-to-end X (Twitter) content engine for founders, creators, and growth teams. It scans your niche for outlier posts every weekday, decodes why they performed well and what audiences are asking in the replies, builds a reusable hook library, drafts original posts and threads in your account's voice, and runs a weekly audit of your own posts to sharpen your strategy over time.
 
-It works out of the box with **TwitterAPI.io**, or you can swap in a **Grok bot over a webhook** to fetch X posts, replies, and account history (see [X Data Source Options](#x-data-source-options)).
+The CLI supports **Blipbird**, or you can swap in a **Grok bot over a webhook** to fetch X posts, replies, and account history (see [X Data Source Options](#x-data-source-options)).
 
 Its viral discovery, decoding, writing, AI-tell removal, and refinement skills are adapted from 14 open-source GitHub repositories (see [Credits & Attribution](#credits--attribution) below).
 
@@ -27,17 +27,20 @@ Its viral discovery, decoding, writing, AI-tell removal, and refinement skills a
 - All drafts and reports stay in Pump Up. Never post to X or modify any external system.
 - Verify every source. Every viral post, reply quote, and hook template must link back to its real X URL.
 - Never invent personal experiences, metrics, or results for the target X account. If a draft needs a personal proof point that is not in past posts or the run input, mark a short placeholder like `[your number]`.
-- Use `uv run scripts/x_client.py` for all X reads (defaulting to TwitterAPI.io via `TWITTERAPI_IO_API_KEY`, or pointing at your Grok bot webhook if you configure that alternative).
+- Use `uv run scripts/x_client.py` for all X reads (using Blipbird via `BLIPBIRD_API_KEY`, or pointing at your Grok bot webhook if you configure that alternative).
 
 ### X Data Source Options
 
 Choose one of two ways to read X data when setting up your app:
 
-1. **Option A — TwitterAPI.io (default, works out of the box):**
-   - Add the secret `TWITTERAPI_IO_API_KEY` to your organization.
-   - `scripts/x_client.py` calls TwitterAPI.io directly for `scan`, `inspect`, and `user-posts`.
+1. **Option A — Blipbird (paid, opt in):**
+   - Set `BLIPBIRD_API_KEY` for the CLI process. This takes precedence over
+     `TWITTERAPI_IO_API_KEY`, which stays bound to the retired TwitterAPI.io host.
+     Search, inspection, replies and account history are billed by returned
+     results, including pages read before local filters are applied.
+   - `scripts/x_client.py` calls Blipbird directly for `scan`, `inspect`, and `user-posts`.
 2. **Option B — Grok bot over webhook (alternative):**
-   - If you prefer not to use TwitterAPI.io, point your app at a Grok-powered bot exposed over an HTTPS webhook (for example, a webhook that queries X via Grok and returns structured JSON).
+   - If you prefer not to use the CLI, point your app at a Grok-powered bot exposed over an HTTPS webhook (for example, a webhook that queries X via Grok and returns structured JSON).
    - Add your webhook URL to app metadata as `grok_webhook_url` (or `env.GROK_WEBHOOK_URL`) and store its auth token as a secret named `GROK_WEBHOOK_KEY`.
    - Update `scripts/x_client.py` (or replace its HTTP calls) so `scan`, `inspect`, and `user-posts` send a `POST` request to `GROK_WEBHOOK_URL` with header `Authorization: Bearer <GROK_WEBHOOK_KEY>` and a JSON body describing the action:
      - `{"action": "scan", "queries": [...], "hours": 36, "top": 20}` -> returns candidate posts with `tweet_id`, `url`, `author_handle`, `author_followers`, `posted_at`, `text`, and engagement metrics (`views`, `likes`, `reposts`, `replies`, `quotes`, `bookmarks`).
@@ -56,7 +59,7 @@ Configure these keys in the app's metadata when setting up your own copy:
 | `search_queries` | array of strings | X advanced search queries for your niche (for example, `"(\"topic A\" OR \"topic B\") min_faves:50 -filter:replies lang:en"`). |
 | `suppress_terms` | array of strings | Hype or engagement-bait phrases to penalize in scoring (default: `["giveaway", "airdrop", "crypto", "dm me", "comment below", "retweet to win", "follow and rt", "free pdf"]`). |
 | `top_candidates_count` | number | Maximum outlier posts to decode per daily run (default: `5`). |
-| `grok_webhook_url` | string (optional) | HTTPS endpoint of your Grok bot webhook if using Option B instead of TwitterAPI.io. |
+| `grok_webhook_url` | string (optional) | HTTPS endpoint of your Grok bot webhook if using Option B instead of the CLI. |
 | `env.X_HANDLE` | string | Same value as `x_handle`, passed as an environment variable to `scripts/x_client.py`. |
 | `env.X_NORMALIZATION_CAP` | number | Cap on normalized scoring signals in `scripts/x_client.py` (default: `5`). |
 | `env.X_SUPPRESS_PENALTY` | number | Score multiplier applied to posts matching `suppress_terms` (default: `0.5`). |
@@ -70,7 +73,7 @@ Configure these keys in the app's metadata when setting up your own copy:
 
 ### Shared Files
 
-- `scripts/x_client.py`: CLI script for X viral discovery (`scan`), tweet and reply inspection (`inspect`), and account post history (`user-posts`) via TwitterAPI.io (or adaptable to a Grok bot webhook).
+- `scripts/x_client.py`: CLI script for X viral discovery (`scan`), tweet and reply inspection (`inspect`), and account post history (`user-posts`) via the configured X reader (or adaptable to a Grok bot webhook).
 - `scripts/weekly_report.py`: Builds the visual weekly performance report using `pumpup.report`.
 - `references/skill_decode_and_comments.md`: Outlier scoring, post decoding, and reply mining framework.
 - `references/skill_create_viral_content.md`: Eight-step viral writing workflow, hook patterns, and X thread templates.
@@ -212,8 +215,8 @@ New apps created from this template start with empty tables.
 
 - **Connections:** None required.
 - **Secrets (choose one data source):**
-  - `TWITTERAPI_IO_API_KEY` *(default)*: API key for TwitterAPI.io, used by `scripts/x_client.py` to search X for viral posts, inspect tweets and replies, and pull your account's post performance.
-  - `GROK_WEBHOOK_KEY` *(optional alternative)*: Auth token for your Grok bot webhook if you choose Option B instead of TwitterAPI.io (paired with `grok_webhook_url` / `env.GROK_WEBHOOK_URL` in app metadata).
+  - `BLIPBIRD_API_KEY` *(optional paid reads)*: API key for Blipbird, used by `scripts/x_client.py` to search X for viral posts, inspect tweets and replies, and pull your account's post performance.
+  - `GROK_WEBHOOK_KEY` *(optional alternative)*: Auth token for your Grok bot webhook if you choose Option B instead of the CLI (paired with `grok_webhook_url` / `env.GROK_WEBHOOK_URL` in app metadata).
 
 ---
 

@@ -3,7 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["msgspec", "requests"]
 # ///
-"""Typed CLI for X viral discovery, post inspection, and account performance via TwitterAPI.io."""
+"""Typed CLI for X viral discovery, post inspection, and account performance via compatible X reads."""
 
 from __future__ import annotations
 
@@ -82,20 +82,24 @@ def auth(t: Tweet) -> Author:
     return t.author if t.author is not None else Author()
 
 
-def api_key() -> str:
+def api_credentials() -> tuple[str, str]:
+    key = os.environ.get("BLIPBIRD_API_KEY", "").strip()
+    if key:
+        return "https://api.blipbird.com", key
     key = os.environ.get("TWITTERAPI_IO_API_KEY", "").strip()
     if not key:
-        print("Error: TWITTERAPI_IO_API_KEY is not set in environment.", file=sys.stderr)
+        print("Set BLIPBIRD_API_KEY to enable paid X reads.", file=sys.stderr)
         sys.exit(1)
-    return key
+    return BASE_URL, key
 
 
 def api_get(path: str, params: dict[str, Any]) -> bytes:
-    url = f"{BASE_URL}{path}"
-    headers = {"X-API-Key": api_key()}
+    base, key = api_credentials()
+    url = f"{base}{path}"
+    headers = {"X-API-Key": key}
     for attempt in range(4):
         try:
-            resp = requests.get(url, headers=headers, params=params, timeout=TIMEOUT_SECONDS)
+            resp = requests.get(url, headers=headers, params=params, timeout=TIMEOUT_SECONDS, allow_redirects=False)
         except requests.RequestException as exc:
             if attempt == 3:
                 print(f"Network error calling {path}: {exc}", file=sys.stderr)
@@ -105,9 +109,16 @@ def api_get(path: str, params: dict[str, Any]) -> bytes:
         if resp.status_code in (429, 500, 502, 503) and attempt < 3:
             time.sleep(2 ** (attempt + 1))
             continue
-        if not resp.ok:
-            print(f"TwitterAPI.io HTTP {resp.status_code} on {path}: {resp.text[:400]}", file=sys.stderr)
-            sys.exit(1)
+        if resp.status_code == 410 and base == BASE_URL:
+            sys.exit("TwitterAPI.io has shut down. Set BLIPBIRD_API_KEY to switch X reads.")
+        if resp.status_code != 200:
+            sys.exit(f"HTTP {resp.status_code} on {path}")
+        try:
+            payload = msgspec.json.decode(resp.content)
+        except msgspec.DecodeError:
+            sys.exit(f"Invalid JSON on {path}")
+        if not isinstance(payload, dict) or payload.get("error") or payload.get("status") in ("error", "failed"):
+            sys.exit(f"API error on {path}")
         return resp.content
     print(f"Failed calling {path} after retries.", file=sys.stderr)
     sys.exit(1)
@@ -191,7 +202,7 @@ def cmd_scan(args: argparse.Namespace) -> None:
                 if not tid or t.isRetweet or t.isReply or text.startswith("RT @"):
                     continue
                 raw_by_id[tid] = t
-            if not payload.has_next_page or not payload.next_cursor:
+            if not payload.has_next_page or not payload.next_cursor or payload.next_cursor == cursor:
                 break
             cursor = payload.next_cursor
 
@@ -340,7 +351,7 @@ def cmd_inspect(args: argparse.Namespace) -> None:
         if not page_tweets:
             break
         replies.extend(page_tweets)
-        if not page.has_next_page or not page.next_cursor or len(replies) >= args.max_replies:
+        if not page.has_next_page or not page.next_cursor or page.next_cursor == cursor or len(replies) >= args.max_replies:
             break
         cursor = page.next_cursor
 
@@ -419,7 +430,7 @@ def cmd_user_posts(args: argparse.Namespace) -> None:
             if age_h < args.min_age_hours:
                 continue
             collected.append(t)
-        if not page.has_next_page or not page.next_cursor:
+        if not page.has_next_page or not page.next_cursor or page.next_cursor == cursor:
             break
         cursor = page.next_cursor
 
